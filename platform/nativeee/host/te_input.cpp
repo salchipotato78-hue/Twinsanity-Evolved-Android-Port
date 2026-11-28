@@ -269,6 +269,11 @@ bool Install(Pads& pads, const Settings& settings) {
     ps2r::platform::sdl::InputSettings in;
     in.kbm_enabled = settings.kbm;
     in.gamepad_enabled = true;
+#if defined(__ANDROID__)
+    // A controller's resting stick drifts a little, and the touch device's game has no stick deadzone of its own: the
+    // phone uses a wider radial deadzone than the desktop's 0.15, so a resting stick does not walk Crash.
+    in.gamepad_deadzone = 0.25f;
+#endif
 #if defined(__vita__)
     te::vita::Step("input: the engine's InputSystem (gamepad subsystem, the Vita controller)");
 #endif
