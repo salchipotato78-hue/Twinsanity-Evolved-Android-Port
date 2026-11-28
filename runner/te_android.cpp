@@ -41,6 +41,9 @@ void Startup(int* argc, char*** argv) {
     // alone; SDL then asks for BLUETOOTH_CONNECT itself, on Android 12 and later). Without it a paired DS4 reaches the
     // app only through Android's generic input, and its buttons do not reach the game. The PS4 and PS5 drivers are
     // named too, so a DS4 and a DualSense take the HIDAPI path.
+    // SDL lists the phone's accelerometer as a 3-axis joystick by default: tilting the phone then steps Crash, and the
+    // gamepad backend would take it for a controller. The game takes controllers, not the phone's tilt.
+    SDL_SetHint(SDL_HINT_ACCELEROMETER_AS_JOYSTICK, "0");
     SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_STEAM, "1");
     SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_PS4, "1");
     SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_PS5, "1");
