@@ -6,33 +6,15 @@
 Native PC port of Crash Twinsanity: the [twinsanity-reversed](https://github.com/Smartkin/twinsanity-reversed)
 decompilation (`game/`) running on the NativeEE engine (`engine/`).
 The game is compiled to wasm32 and lowered to C with wasm2c; its linear memory is the engine's 32 MB main memory; the
-decompilation's own `include/platform/*.h` is the only seam. On the PS Vita the game's code is compiled natively for the
-console's ARM processor instead, with the same seam and the 32 MB as a block of the program. No game data of any kind is in
-this repository — you need your own disc image, which is read at run time.
+decompilation's own `include/platform/*.h` is the only seam. 
 
-## What's new
+This is a fork of that project, which lets you take the entire Crash Twinsanity experience with you in your pocket.
 
-Since v0.1.8 (the full list for players is in [RELEASE-NOTES.txt](RELEASE-NOTES.txt)):
+## How to play it
 
-- **The launcher installs the finished game** for Windows, macOS, Linux or the PS Vita from the releases, into one game
-  folder that holds the game, your settings, your memory cards and your mods.
-- **The North American disc plays**, and every disc is recognised by its content against the known dumps of the
-  original discs.
-- **Mods:** mods packaged as Mod Crates are supported, as are patched disc images, xdelta / PPF / BPS patches, folders of
-  files and single archive files, added on the launcher's Mods page or with the mod tool.
-- **Languages:** the text and the speech are two settings, and the game's texts can be read in Arabic.
-- **PS Vita:** a package in every release, the PAL console's 50 Hz game loop, its movies, shadows and title sequence
-  fixed, and a steadier, faster picture.
-- **Fixed:** at 50 Hz the game no longer plays in slow motion, on every system.
-
-## Play: download the game
-
-1. From the latest release, download the zip for your system: `twinsanityevolved-<version>-windows-x64.zip`,
-   `-macos-arm64.zip` (Apple silicon), `-macos-x86_64.zip`, `-linux-x86_64.zip` or `-linux-aarch64.zip`.
-2. Unzip it anywhere you like, on any drive.
-3. Start `twinsanityevolved` (`twinsanityevolved.exe` on Windows). The first time, it asks for your disc image: choose
-   your own Crash Twinsanity image (`.iso`) -- the **PAL** disc (SLES-52568) or the **North American** disc (SLUS-20909
-   v2.00). That is all: nothing is installed, nothing else is downloaded, and nothing is written outside the game's folder.
+1. From the latest release, download `TwinsanityEvolved-Android.apk` and install it on your phone.
+2. Open the app, it will take you directly to the file picker, and select your .iso of the game.
+3. Enjoy !!
 
 The game remembers your disc in `disc-image.txt` and keeps its memory cards and settings in `userdata\` beside it
 (an earlier install's `~/.twinsanityevolved` keeps being used if you have one). Deleting the folder removes everything.
