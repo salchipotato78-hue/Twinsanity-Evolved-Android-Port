@@ -290,14 +290,14 @@ class TouchOverlay(context: Context) : View(context) {
         val base = boundsOf(s)
         val radius = base.width() / 2
         // The knob's centre runs no further than the rim less the knob's own radius, so the whole knob stays inside the
-        // base's circle. Full deflection is reached when the knob is at that limit.
+        // base's circle. The push is still measured against the full rim: the same deflection as before the knob moved.
         val travel = radius - base.width() * knobScale / 2
         val dx = px - base.centerX()
         val dy = py - base.centerY()
         val len = hypot(dx, dy)
         val reach = if (len > travel) travel / len else 1f
         knobOffset.set(dx * reach, dy * reach)
-        val frac = len / travel
+        val frac = len / radius
         val dead = 0.08f
         if (frac <= dead || len == 0f) {
             stickVector.set(0f, 0f)
