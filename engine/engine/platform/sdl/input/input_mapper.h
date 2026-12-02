@@ -73,6 +73,7 @@ public:
 private:
     Bindings b_;
     float accum_x_ = 0.f, accum_y_ = 0.f;   // mouse accumulate/decay state
+    float look_carry_x_ = 0.f, look_carry_y_ = 0.f;   // touch-look degrees not turned yet (the camera catches up)
 };
 
 }  // namespace ps2r::platform::sdl

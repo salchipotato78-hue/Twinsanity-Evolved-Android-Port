@@ -14,7 +14,9 @@ import android.view.View
 import kotlin.math.hypot
 
 /**
- * The on-screen pad. Play: every finger on a control holds its bit, and the stick follows its finger.
+ * The on-screen pad. Play: every finger on a control holds its bit, and the stick follows its finger. A finger that
+ * starts on empty screen turns the camera as it drags. Only the icons themselves are touch controls.
+ * Menus: the pad shows X, Triangle and the stick (the menus' d-pad); a swipe on empty screen steps the menu.
  * Edit: a finger drags the selected control; GameActivity's bars set its size and opacity.
  */
 class TouchOverlay(context: Context) : View(context) {
@@ -26,9 +28,12 @@ class TouchOverlay(context: Context) : View(context) {
     /** A finger drag in the game (not a menu): the camera turns by this many dp (the engine's mouse look). */
     var onLook: ((dx: Float, dy: Float) -> Unit)? = null
 
+    /** The controls a menu uses: X confirms, Triangle goes back, the stick is the menus' d-pad. */
+    private val menuControls = setOf(Control.CROSS, Control.TRIANGLE, Control.STICK)
+
     /**
-     * True while the game is in a menu: the controls are hidden and do nothing, and a finger swipe steps the menu
-     * (the d-pad). Taps still press Cross. In the edit mode the controls always show.
+     * True while the game is in a menu: only the menu's controls show, and a finger swipe steps the menu. In the edit
+     * mode the controls always show.
      */
     var menuMode = false
         set(value) {
@@ -107,10 +112,24 @@ class TouchOverlay(context: Context) : View(context) {
         return RectF(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)
     }
 
-    private fun hit(x: Float, y: Float): Slot? = if ((menuMode || hiddenByPad) && !editing) null else slots.lastOrNull { s ->
+    /** Whether a control is on the pad now: every control while editing; in a menu only the menu's; none while hidden. */
+    private fun shown(s: Slot): Boolean = editing || (!hiddenByPad && (!menuMode || s.control in menuControls))
+
+    /**
+     * Whether a touch lands on the control. The test is the icon's own ellipse, plus a few dp of slack: the box corners
+     * and the screen around the icon are not the control, so touching the far corners of the screen presses nothing.
+     */
+    private fun covers(s: Slot, x: Float, y: Float): Boolean {
         val r = boundsOf(s)
-        hypot(x - r.centerX(), y - r.centerY()) <= r.width() / 2 * 1.15f
+        val slack = 6f * density
+        val rx = r.width() / 2 + slack
+        val ry = r.height() / 2 + slack
+        val dx = (x - r.centerX()) / rx
+        val dy = (y - r.centerY()) / ry
+        return dx * dx + dy * dy <= 1f
     }
+
+    private fun hit(x: Float, y: Float): Slot? = slots.lastOrNull { shown(it) && covers(it, x, y) }
 
     fun refresh() = invalidate()
 
@@ -143,8 +162,8 @@ class TouchOverlay(context: Context) : View(context) {
     }
 
     override fun onDraw(canvas: Canvas) {
-        if ((menuMode || hiddenByPad) && !editing) return
         for (s in slots) {
+            if (!shown(s)) continue
             val r = boundsOf(s)
             paint.alpha = (s.alpha * gameOpacity * 255).toInt()
             canvas.drawBitmap(bitmap(s.control), null, r, paint)
@@ -177,26 +196,33 @@ class TouchOverlay(context: Context) : View(context) {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 val i = e.actionIndex
+                val id = e.getPointerId(i)
                 val s = hit(e.getX(i), e.getY(i))
-                if (s != null) {
-                    pointerOwner[e.getPointerId(i)] = s
-                    if (s.control.isStick) moveStick(s, e.getX(i), e.getY(i))
-                } else {
-                    startTap(e.getPointerId(i), e.getX(i), e.getY(i))
-                }
+                if (s != null) press(id, s, e.getX(i), e.getY(i)) else startTap(id, e.getX(i), e.getY(i))
             }
             MotionEvent.ACTION_MOVE -> {
                 for (i in 0 until e.pointerCount) {
-                    if (e.getPointerId(i) == tapPointer) swipe(e.getX(i), e.getY(i))
-                }
-                for (i in 0 until e.pointerCount) {
-                    val s = pointerOwner[e.getPointerId(i)] ?: continue
-                    if (s.control.isStick) moveStick(s, e.getX(i), e.getY(i))
+                    val id = e.getPointerId(i)
+                    val x = e.getX(i)
+                    val y = e.getY(i)
+                    if (id == tapPointer) {
+                        swipe(x, y)
+                        continue
+                    }
+                    val owned = pointerOwner[id]
+                    if (owned == null) {
+                        // A finger down on a control that the pad does not hold (a menu changed under it, or its down
+                        // was lost): it takes the control again, so the stick keeps working until the finger lifts.
+                        hit(x, y)?.let { press(id, it, x, y) }
+                    } else if (owned.control.isStick) {
+                        moveStick(owned, x, y)
+                    }
                 }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
-                endTap(e.getPointerId(e.actionIndex), e.getX(e.actionIndex), e.getY(e.actionIndex))
-                release(e.getPointerId(e.actionIndex))
+                val id = e.getPointerId(e.actionIndex)
+                endTap(id)
+                release(id)
             }
             MotionEvent.ACTION_CANCEL -> {
                 pointerOwner.clear()
@@ -209,27 +235,29 @@ class TouchOverlay(context: Context) : View(context) {
         return true
     }
 
-    // A tap: a short touch that did not move, on an empty area of the screen. It presses CROSS (the menus' confirm),
-    // so the menus work by touch without knowing where their items are.
-    // A finger that starts on empty screen is a tap, or a swipe once it moves. A swipe steps the menu: each
-    // stride of the finger is one press of the d-pad in that direction, so the menus follow the finger.
+    private fun press(pointerId: Int, s: Slot, x: Float, y: Float) {
+        pointerOwner[pointerId] = s
+        if (s.control.isStick) moveStick(s, x, y)
+    }
+
+    // A finger that starts on empty screen is tracked as a swipe: in the game it turns the camera, in a menu each stride
+    // of the finger is one press of the d-pad in that direction, so the menus follow the finger. A touch that does not
+    // move does nothing: nothing on the screen is pressed by a tap, only the icons themselves.
     private var tapPointer = -1
     private var tapX = 0f
     private var tapY = 0f
     private var swipeX = 0f
     private var swipeY = 0f
-    private var tapStart = 0L
     private fun tapSlop(): Float = 24f * resources.displayMetrics.density
     private fun swipeStride(): Float = 36f * resources.displayMetrics.density
 
     private fun startTap(pointerId: Int, x: Float, y: Float) {
-        if (tapPointer != -1) return   // one tap at a time
+        if (tapPointer != -1) return   // one swipe at a time
         tapPointer = pointerId
         tapX = x
         tapY = y
         swipeX = x
         swipeY = y
-        tapStart = System.currentTimeMillis()
     }
 
     private fun swipe(x: Float, y: Float) {
@@ -237,14 +265,16 @@ class TouchOverlay(context: Context) : View(context) {
         if (!swiping) {
             if (hypot(x - tapX, y - tapY) <= tapSlop()) return
             swiping = true
-            swipeX = x; swipeY = y
-            return
+            // Counted from where the finger went down, so the first move past the slop is not lost.
+            swipeX = tapX
+            swipeY = tapY
         }
         if (!menuMode) {
             // In the game the drag turns the camera: the finger's movement, as the engine's mouse look.
             val dx = (x - swipeX) / density
             val dy = (y - swipeY) / density
-            swipeX = x; swipeY = y
+            swipeX = x
+            swipeY = y
             onLook?.invoke(dx, dy)
             return
         }
@@ -254,22 +284,21 @@ class TouchOverlay(context: Context) : View(context) {
         when {
             kotlin.math.abs(dy) >= stride && kotlin.math.abs(dy) >= kotlin.math.abs(dx) -> {
                 pulse(if (dy > 0) Pad.DOWN else Pad.UP, 90L)
-                swipeX = x; swipeY = y
+                swipeX = x
+                swipeY = y
             }
             kotlin.math.abs(dx) >= stride -> {
                 pulse(if (dx > 0) Pad.RIGHT else Pad.LEFT, 90L)
-                swipeX = x; swipeY = y
+                swipeX = x
+                swipeY = y
             }
         }
     }
     private var swiping = false
 
-    private fun endTap(pointerId: Int, x: Float, y: Float) {
+    private fun endTap(pointerId: Int) {
         if (pointerId != tapPointer) return
         tapPointer = -1
-        val quick = System.currentTimeMillis() - tapStart < 250L
-        val still = hypot(x - tapX, y - tapY) <= tapSlop()
-        if (quick && still && !swiping) pulse(Pad.CROSS)
         swiping = false
     }
 

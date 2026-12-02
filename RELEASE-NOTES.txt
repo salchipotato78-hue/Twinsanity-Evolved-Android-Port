@@ -3,6 +3,15 @@
 Crash Twinsanity as a native game for Windows, macOS, Linux and the PS Vita: the twinsanity-reversed decompilation running
 on the NativeEE engine. **No game data is included: you play with your own disc image.**
 
+## Android: unreleased changes
+
+- **Camera drag works.** A finger that starts on empty screen and drags turns the camera with the finger (right turns
+  right, down looks down), at the same angle at any frame rate. Before, the drag was a few degrees per swipe.
+- **Touch controls only press on their icons.** A tap on empty screen no longer presses X (Crash's spin) in the game
+  or in menus. In menus the pad shows X, Triangle and the stick, which is the menus' d-pad.
+- **The left stick keeps responding** after a menu opens or closes while a finger is on it.
+- **Export log…** in the touch menu writes the device status and the app's log to a file, for bug reports.
+
 ## New in 0.9.3
 
 - **Crash's shadow on crates.** His shadow now falls on the tops of crates as well as the ground, so jumps onto them

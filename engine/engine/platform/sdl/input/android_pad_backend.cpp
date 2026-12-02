@@ -24,8 +24,9 @@ constexpr uint32_t kJavaCross = 1, kJavaCircle = 2, kJavaSquare = 4, kJavaTriang
 constexpr uint32_t kJavaUp = 128, kJavaDown = 256, kJavaLeft = 512, kJavaRight = 1024;
 // A push past half-way on the stick is also a d-pad press: the PS2 menus read the d-pad.
 constexpr float kDpadThreshold = 0.5f;
-// The mapper reads mouse deltas as pixels (0.35 stick units per 100 px): one dp of drag is a mouse pixel.
-constexpr float kLookPixelsPerDp = 1.0f;
+// A finger's drag turns the camera by this many degrees per dp: 360 dp (about the screen's width) turns half a circle.
+// The mapper spreads the turn over the frame (input_mapper.cpp), so the camera follows the finger at any frame rate.
+constexpr float kLookDegreesPerDp = 0.5f;
 
 }  // namespace
 
@@ -138,11 +139,11 @@ void AndroidPadBackend::Poll(NormalizedInput& out) {
     }
     out.buttons |= b;
 
-    // The drag turns the camera: a mouse delta, the mapper's look (mouse = right stick) with its own decay.
+    // The drag turns the camera with the finger: the dp it moved since the last poll, as degrees of turn.
     float look_dx = 0.f, look_dy = 0.f;
     te_android_look_take(&look_dx, &look_dy);
-    out.mouse_dx += look_dx * kLookPixelsPerDp;
-    out.mouse_dy += look_dy * kLookPixelsPerDp;
+    out.look_yaw_deg += look_dx * kLookDegreesPerDp;
+    out.look_pitch_deg += look_dy * kLookDegreesPerDp;
 
     // NormalizedInput's sticks run y DOWN positive: the Java y-up value is negated here.
     out.lx = lx;

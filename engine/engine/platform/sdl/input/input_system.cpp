@@ -181,6 +181,8 @@ PadSample InputSystem::Frame(float dt_seconds) {
         merged.ry = Pick(merged.ry, one.ry);
         merged.mouse_dx += one.mouse_dx;
         merged.mouse_dy += one.mouse_dy;
+        merged.look_yaw_deg += one.look_yaw_deg;
+        merged.look_pitch_deg += one.look_pitch_deg;
         for (int i = 0; i < 3; i++) merged.mouse_buttons[i] = merged.mouse_buttons[i] || one.mouse_buttons[i];
     }
 

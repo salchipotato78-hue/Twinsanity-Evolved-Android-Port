@@ -21,6 +21,10 @@ struct NormalizedInput {
     float    mouse_dx = 0.f;          // relative mouse motion this poll,
     float    mouse_dy = 0.f;          //   in pixels (keyboard/mouse backend only)
     bool     mouse_buttons[3] = {};   // L, M, R
+    // A touch drag on the phone since the last poll, as the degrees the camera should turn (android backend only).
+    // The mapper spreads them over the frame, so the camera follows the finger at any frame rate.
+    float    look_yaw_deg = 0.f;      // + turns right
+    float    look_pitch_deg = 0.f;    // + looks down
 };
 
 // One bit per DualShock 2 control, in the WIRE bit order of the two button

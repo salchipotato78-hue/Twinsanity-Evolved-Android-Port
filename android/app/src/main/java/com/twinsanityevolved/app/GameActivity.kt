@@ -196,6 +196,16 @@ class GameActivity : SDLActivity() {
                     REQ_EXPORT_SAVES
                 )
             })
+            addView(menuItem(getString(R.string.menu_export_logs)) {
+                hideMenu()
+                startActivityForResult(
+                    Intent(Intent.ACTION_CREATE_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("text/plain")
+                        .putExtra(Intent.EXTRA_TITLE, "crash-twinsanity-log.txt"),
+                    REQ_EXPORT_LOGS
+                )
+            })
             addView(menuItem(getString(R.string.menu_import_saves)) {
                 hideMenu()
                 startActivityForResult(
@@ -447,6 +457,10 @@ class GameActivity : SDLActivity() {
             if (resultCode == RESULT_OK) data?.data?.let { mods.onPicked(it) }
             return
         }
+        if (requestCode == REQ_EXPORT_LOGS) {
+            if (resultCode == RESULT_OK) data?.data?.let { exportLogs(it) }
+            return
+        }
         if (requestCode == REQ_EXPORT_SAVES) {
             if (resultCode == RESULT_OK) data?.data?.let { exportSaves(it) }
             return
@@ -475,6 +489,42 @@ class GameActivity : SDLActivity() {
             }
             runOnUiThread { Toast.makeText(this, message, Toast.LENGTH_LONG).show() }
         }.start()
+    }
+
+    /**
+     * Writes the app's log to the file the user chose: the device and engine status first, then the process's logcat
+     * (the engine's messages, the disc check, the FFmpeg check). It is what a bug report needs.
+     */
+    private fun exportLogs(uri: Uri) {
+        Thread {
+            val message = try {
+                val text = buildLogReport()
+                contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+                getString(R.string.logs_exported)
+            } catch (e: Exception) {
+                getString(R.string.logs_failed, e.message ?: "")
+            }
+            runOnUiThread { Toast.makeText(this, message, Toast.LENGTH_LONG).show() }
+        }.start()
+    }
+
+    private fun buildLogReport(): String {
+        val report = StringBuilder()
+        report.append("Crash Twinsanity log\n")
+        report.append("Device: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\n")
+        report.append("Engine status: ${NativeBridge.status()}\n")
+        report.append("Screen: ${settings.screen.label}, hide touch with a controller: ${settings.hideTouchWithPad}\n\n")
+        report.append(readLogcat(listOf("logcat", "-d", "-v", "threadtime", "--pid=${android.os.Process.myPid()}")))
+        return report.toString()
+    }
+
+    private fun readLogcat(command: List<String>): String = try {
+        val process = ProcessBuilder(command).redirectErrorStream(true).start()
+        val text = process.inputStream.bufferedReader().use { it.readText() }
+        process.waitFor()
+        text
+    } catch (e: Exception) {
+        "logcat could not be read: ${e.message}\n"
     }
 
     /** Asks before a backup replaces the saves. The import itself runs when the game restarts (onCreate). */
@@ -515,6 +565,7 @@ class GameActivity : SDLActivity() {
     companion object {
         private const val REQ_CHANGE_DISC = 2
         private const val REQ_EXPORT_SAVES = 5
+        private const val REQ_EXPORT_LOGS = 7
         private const val REQ_IMPORT_SAVES = 6
         /** A backup picked in the menu, applied by the activity that the restart creates. */
         private var pendingImport: Uri? = null

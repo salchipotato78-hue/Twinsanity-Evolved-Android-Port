@@ -175,6 +175,12 @@ bool ParseIni(const std::string& text, Bindings& out, const char* origin) {
 
 }  // namespace
 
+namespace {
+// The camera's turn at full stick (engine: RigYawInputSpeed 120 deg/s, RigPitchInputSpeed 60 deg/s; charactercontrollers.cpp).
+constexpr float kYawDegPerSecAtFullStick = 120.f;
+constexpr float kPitchDegPerSecAtFullStick = 60.f;
+}  // namespace
+
 uint8_t StickToByte(float v) {
     if (v < -1.f) v = -1.f;
     if (v > +1.f) v = +1.f;
@@ -232,7 +238,10 @@ bool InputMapper::LoadConfigText(const std::string& text, const char* origin) {
 
 void InputMapper::SetMouseSensitivity(float s) { b_.mouse_sensitivity = s; }
 
-void InputMapper::ResetMouseAccum() { accum_x_ = accum_y_ = 0.f; }
+void InputMapper::ResetMouseAccum() {
+    accum_x_ = accum_y_ = 0.f;
+    look_carry_x_ = look_carry_y_ = 0.f;
+}
 
 uint32_t InputMapper::ButtonsFromKeys(const uint8_t* keystate, int numkeys) const {
     uint32_t out = 0;
@@ -293,6 +302,24 @@ PadSample InputMapper::Map(const NormalizedInput& in, float dt_seconds) {
     } else {
         lx = clampf(lx + accum_x_);
         ly = clampf(ly + accum_y_);
+    }
+
+    // Touch drag -> camera. The finger's turn is a number of degrees; the game turns the camera at its input speed
+    // (kYawDegPerSecAtFullStick at full stick, kPitchDegPerSecAtFullStick for the pitch), so the stick that turns it
+    // exactly this frame is the turn over the frame's time. The same drag turns the same angle at any frame rate, and a
+    // turn one frame cannot take waits for the next (the camera catches up with the finger). Dragging right turns
+    // right and dragging down looks down, as the mouse does.
+    look_carry_x_ += in.look_yaw_deg;
+    look_carry_y_ += in.look_pitch_deg;
+    if (dt_seconds > 0.f) {
+        const float yaw_max = kYawDegPerSecAtFullStick * dt_seconds;
+        const float pitch_max = kPitchDegPerSecAtFullStick * dt_seconds;
+        const float turn_x = look_carry_x_ < -yaw_max ? -yaw_max : (look_carry_x_ > yaw_max ? yaw_max : look_carry_x_);
+        const float turn_y = look_carry_y_ < -pitch_max ? -pitch_max : (look_carry_y_ > pitch_max ? pitch_max : look_carry_y_);
+        look_carry_x_ -= turn_x;
+        look_carry_y_ -= turn_y;
+        rx = clampf(rx + turn_x / yaw_max);
+        ry = clampf(ry + turn_y / pitch_max);
     }
 
     PadSample st;
