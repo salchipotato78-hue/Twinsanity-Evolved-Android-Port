@@ -85,17 +85,16 @@ jobs:
       - name: Restore the signing key (repository secrets)
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          BUILD_KIND: ${{ inputs.build }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/crash.jks"
-            echo "KEYSTORE_PATH=$RUNNER_TEMP/crash.jks" >> "$GITHUB_ENV"
-          elif [ "$BUILD_KIND" = "release" ]; then
-            # Without the repository's key the APK would be signed by this runner's debug key, and an installed copy
-            # signed by another key can only be replaced by uninstalling it (its data included). Refuse instead.
-            echo "::error::The release build needs the KEYSTORE_BASE64 secret (the fixed signing key)."
+          # Debug and release builds are signed with the repository's key. Without it each runner signs with its own
+          # debug key, and an installed copy signed by another key can only be replaced by uninstalling it (its data
+          # included). So both kinds refuse to build without the key.
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::The build needs the KEYSTORE_BASE64 secret (the fixed signing key): add it under the repository secrets."
             exit 1
           fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/crash.jks"
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/crash.jks" >> "$GITHUB_ENV"
 
       - name: Build the APK
         working-directory: android
@@ -103,10 +102,13 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          # Each run's versionCode is larger than the last, so an installed copy is always updated in place.
-          VERSION_CODE: ${{ github.run_number }}
           VERSION_NAME: "0.0.1"
-        run: gradle --no-daemon ":app:assemble${{ inputs.build == 'release' && 'Release' || 'Debug' }}"
+        run: |
+          # Android installs over an installed copy only when the versionCode is higher. The run number grows with each
+          # new run, and the attempt grows when a run is re-run (which keeps the run number), so this always grows.
+          export VERSION_CODE=$(( GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT ))
+          echo "versionCode $VERSION_CODE"
+          gradle --no-daemon ":app:assemble${{ inputs.build == 'release' && 'Release' || 'Debug' }}"
 
       - name: Upload the APK
         uses: actions/upload-artifact@v4
