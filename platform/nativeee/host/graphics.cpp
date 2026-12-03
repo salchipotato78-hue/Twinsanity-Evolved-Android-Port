@@ -893,6 +893,7 @@ void RenderLoop() {
     if (!ps2e_draw_bind_thread(g.dev, 1)) std::fprintf(stderr, "[te.gfx] render thread: the GL context did not bind\n");
     ps2r::host::RaiseTimerResolution();   // the slot trains at 120 / 144 / 240 (Windows: the 1 ms period + the waitable timer)
     for (;;) {
+        ps2e_draw_rebind_if_needed(g.dev);   // Android: back from the background, the context is bound to the new surface
         std::unique_lock<std::mutex> lock(rt.mutex);
         // The cadence: the setting as it stands at this picture (the pacer re-set when it changed)
         const int rate_index = g.frame_rate.load(std::memory_order_relaxed);

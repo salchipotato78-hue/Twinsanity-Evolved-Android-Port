@@ -67,6 +67,10 @@ int ps2e_draw_pump(ps2e_draw* device);
  * drawing thread (texture create/upload/destroy, resize, submit, present, the presented-image reads). Returns 1 when
  * the context changed hands, 0 when the device has no context (headless without GL) or the call failed. */
 int ps2e_draw_bind_thread(ps2e_draw* device, int bind);
+// Android: the app came back from the background (the window's pump asks); the render thread then binds the context to
+// the new surface (returns 1 when there is nothing to do or it is bound, 0 when it must be asked again).
+void ps2e_draw_request_rebind(void);
+int ps2e_draw_rebind_if_needed(ps2e_draw* device);
 #define PS2E_DRAW_HAS_BIND_THREAD 1   /* for consumers pinned across engine versions */
 /* The frame target re-made at a new logical size (the title's display height may change: 448/512). */
 int ps2e_draw_resize_frame(ps2e_draw* device, int frame_width, int frame_height);

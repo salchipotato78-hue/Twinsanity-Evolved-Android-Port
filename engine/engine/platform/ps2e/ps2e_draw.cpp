@@ -587,6 +587,32 @@ void ps2e_draw_destroy(ps2e_draw* d) {
     delete d;
 }
 
+// Android: set by the window's pump when the app comes back; taken by the render thread (ps2e_draw_rebind_if_needed).
+namespace {
+std::atomic<bool> g_rebind_pending{false};
+int g_rebind_failures = 0;
+}  // namespace
+
+void ps2e_draw_request_rebind() {
+    g_rebind_pending.store(true);
+}
+
+int ps2e_draw_rebind_if_needed(ps2e_draw* d) {
+    if (!d || d->headless || !d->context.IsCreated()) return 1;
+    if (!g_rebind_pending.exchange(false)) return 1;
+    // Called on the render thread, which owns the context: it makes the context current to the window's new surface.
+    if (d->context.MakeCurrent(d->window)) {
+        std::fprintf(stderr, "[ps2e_draw] back from the background: the render thread bound the GL context to the new surface\n");
+        return 1;
+    }
+    // The surface may not exist yet: ask again next picture, and say so only for the first few failures.
+    g_rebind_pending.store(true);
+    if (g_rebind_failures++ < 5) {
+        std::fprintf(stderr, "[ps2e_draw] back from the background: the GL context could not be bound yet (%s); trying again\n", SDL_GetError());
+    }
+    return 0;
+}
+
 int ps2e_draw_pump(ps2e_draw* d) {
     if (!d) return 0;
     int quit = 0;
@@ -670,16 +696,9 @@ int ps2e_draw_pump(ps2e_draw* d) {
             }
         }
     }
-    // Android: leaving the app destroys the window's surface, and SDL makes a new one when the app comes back. The GL
-    // context stays current to the old surface, so every swap after that fails and the picture stays black while the
-    // sound (its own thread) plays on. Making the context current again binds it to the new surface; the textures and
-    // buffers live in the context, so the game goes on where it was.
-#if defined(__ANDROID__)
-    if (rebind && !d->headless) {
-        if (d->context.MakeCurrent(d->window)) std::fprintf(stderr, "[ps2e_draw] back from the background: GL context bound to the new surface\n");
-        else std::fprintf(stderr, "[ps2e_draw] back from the background: GL context could not be bound (%s)\n", SDL_GetError());
-    }
-#endif
+    // Android: the app came back from the background. The GL context belongs to the render thread (it binds it at its
+    // start), so only that thread may bind it again: the pump asks, and the render thread rebinds (see below).
+    if (rebind) ps2e_draw_request_rebind();
     // the size asked every pump as well: a maximize / restore / mode change whose event came before the window settled
     // (or never came) must not leave the picture laid out for the old size, anchored at the drawable's bottom-left
     if (!d->headless) {
