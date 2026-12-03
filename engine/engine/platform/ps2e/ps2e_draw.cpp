@@ -638,8 +638,15 @@ int ps2e_draw_pump(ps2e_draw* d) {
         }
     }
     SDL_Event e;
+    bool rebind = false;   // Android: the window came back from the background (see below)
     while (SDL_PollEvent(&e)) {
         if (e.type == SDL_QUIT) quit = 1;
+#if defined(__ANDROID__)
+        if (e.type == SDL_APP_DIDENTERFOREGROUND || e.type == SDL_RENDER_DEVICE_RESET) rebind = true;
+        if (e.type == SDL_WINDOWEVENT && (e.window.event == SDL_WINDOWEVENT_RESTORED ||
+                                          e.window.event == SDL_WINDOWEVENT_SHOWN ||
+                                          e.window.event == SDL_WINDOWEVENT_EXPOSED)) rebind = true;
+#endif
         if (e.type == SDL_WINDOWEVENT) {
             if (e.window.event == SDL_WINDOWEVENT_CLOSE) quit = 1;
             if (e.window.event == SDL_WINDOWEVENT_SIZE_CHANGED || e.window.event == SDL_WINDOWEVENT_RESIZED) {
@@ -652,6 +659,16 @@ int ps2e_draw_pump(ps2e_draw* d) {
             }
         }
     }
+    // Android: leaving the app destroys the window's surface, and SDL makes a new one when the app comes back. The GL
+    // context stays current to the old surface, so every swap after that fails and the picture stays black while the
+    // sound (its own thread) plays on. Making the context current again binds it to the new surface; the textures and
+    // buffers live in the context, so the game goes on where it was.
+#if defined(__ANDROID__)
+    if (rebind && !d->headless) {
+        if (d->context.MakeCurrent(d->window)) std::fprintf(stderr, "[ps2e_draw] back from the background: GL context bound to the new surface\n");
+        else std::fprintf(stderr, "[ps2e_draw] back from the background: GL context could not be bound (%s)\n", SDL_GetError());
+    }
+#endif
     // the size asked every pump as well: a maximize / restore / mode change whose event came before the window settled
     // (or never came) must not leave the picture laid out for the old size, anchored at the drawable's bottom-left
     if (!d->headless) {
