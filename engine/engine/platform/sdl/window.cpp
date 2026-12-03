@@ -1,5 +1,8 @@
 // platform/sdl/window.cpp -- Window implementation.
 #include "engine/platform/sdl/window.h"
+#if defined(__ANDROID__)
+#include <EGL/egl.h>
+#endif
 
 #include <SDL.h>
 
@@ -155,7 +158,22 @@ void Window::Swap() {
 #if PS2R_HOST_VITA
     vglSwapBuffers(GL_FALSE);
 #else
-    if (window_) SDL_GL_SwapWindow(window_);
+    if (!window_) return;
+    SDL_GL_SwapWindow(window_);
+#if defined(__ANDROID__)
+    // Diagnostic: a swap that fails leaves the picture as it was (black after the app comes back from the background).
+    // The EGL error and the surface the context draws to say why: logged at the first failures, then every 300th.
+    static uint64_t failures = 0;
+    const EGLint error = eglGetError();
+    if (error != EGL_SUCCESS) {
+        if (failures < 5 || failures % 300 == 0) {
+            std::fprintf(stderr, "[window] swap failed: EGL error 0x%04x, draw surface %s (failure %llu)\n", error,
+                         eglGetCurrentSurface(EGL_DRAW) == EGL_NO_SURFACE ? "none" : "bound",
+                         (unsigned long long)(failures + 1));
+        }
+        failures++;
+    }
+#endif
 #endif
 }
 

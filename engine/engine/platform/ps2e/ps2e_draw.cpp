@@ -642,6 +642,17 @@ int ps2e_draw_pump(ps2e_draw* d) {
     while (SDL_PollEvent(&e)) {
         if (e.type == SDL_QUIT) quit = 1;
 #if defined(__ANDROID__)
+        // Diagnostic: the lifecycle events in the order they arrive (the black screen's cause is in their order).
+        if (e.type == SDL_APP_WILLENTERBACKGROUND || e.type == SDL_APP_DIDENTERBACKGROUND ||
+            e.type == SDL_APP_WILLENTERFOREGROUND || e.type == SDL_APP_DIDENTERFOREGROUND ||
+            e.type == SDL_RENDER_DEVICE_RESET || e.type == SDL_RENDER_TARGETS_RESET) {
+            std::fprintf(stderr, "[ps2e_draw] event: %s\n",
+                         e.type == SDL_APP_WILLENTERBACKGROUND ? "app will enter background" :
+                         e.type == SDL_APP_DIDENTERBACKGROUND ? "app entered background" :
+                         e.type == SDL_APP_WILLENTERFOREGROUND ? "app will enter foreground" :
+                         e.type == SDL_APP_DIDENTERFOREGROUND ? "app entered foreground" :
+                         e.type == SDL_RENDER_DEVICE_RESET ? "render device reset" : "render targets reset");
+        }
         if (e.type == SDL_APP_DIDENTERFOREGROUND || e.type == SDL_RENDER_DEVICE_RESET) rebind = true;
         if (e.type == SDL_WINDOWEVENT && (e.window.event == SDL_WINDOWEVENT_RESTORED ||
                                           e.window.event == SDL_WINDOWEVENT_SHOWN ||
