@@ -142,7 +142,8 @@ void AndroidPadBackend::Poll(NormalizedInput& out) {
     // The drag turns the camera with the finger: the dp it moved since the last poll, as degrees of turn.
     float look_dx = 0.f, look_dy = 0.f;
     te_android_look_take(&look_dx, &look_dy);
-    out.look_yaw_deg += look_dx * kLookDegreesPerDp;
+    // The camera moves with the finger: the mapper's yaw turns the other way from the screen's x, so it is negated.
+    out.look_yaw_deg -= look_dx * kLookDegreesPerDp;
     // The screen's y runs down, and the pitch's + looks down: a finger moving up (dy < 0) looks up.
     out.look_pitch_deg -= look_dy * kLookDegreesPerDp;
 
