@@ -143,7 +143,8 @@ void AndroidPadBackend::Poll(NormalizedInput& out) {
     float look_dx = 0.f, look_dy = 0.f;
     te_android_look_take(&look_dx, &look_dy);
     out.look_yaw_deg += look_dx * kLookDegreesPerDp;
-    out.look_pitch_deg += look_dy * kLookDegreesPerDp;
+    // The screen's y runs down, and the pitch's + looks down: a finger moving up (dy < 0) looks up.
+    out.look_pitch_deg -= look_dy * kLookDegreesPerDp;
 
     // NormalizedInput's sticks run y DOWN positive: the Java y-up value is negated here.
     out.lx = lx;
