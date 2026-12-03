@@ -10,6 +10,8 @@ on the NativeEE engine. **No game data is included: you play with your own disc 
 - **Touch controls only press on their icons.** A tap on empty screen no longer presses X (Crash's spin) in the game
   or in menus. In menus the pad shows X, Triangle and the stick, which is the menus' d-pad.
 - **The left stick keeps responding** after a menu opens or closes while a finger is on it.
+- **Menus: on-screen buttons or finger.** The touch menu's "Menus:" option picks whether a menu shows its buttons (X,
+  Triangle, the stick) or takes the finger alone (swipe to step, tap for X). Buttons are the default.
 - **Export log…** in the touch menu writes the device status and the app's log to a file, for bug reports.
 
 ## New in 0.9.3

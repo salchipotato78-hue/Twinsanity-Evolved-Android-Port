@@ -32,6 +32,12 @@ class TouchOverlay(context: Context) : View(context) {
     private val menuControls = setOf(Control.CROSS, Control.TRIANGLE, Control.STICK)
 
     /**
+     * How a menu takes the finger (the app's setting). false: the menu's buttons show (X, Triangle, the stick). true:
+     * no button shows; a swipe on empty screen steps the menu and a quick tap on empty screen is X.
+     */
+    var menuByFinger = false
+
+    /**
      * True while the game is in a menu: only the menu's controls show, and a finger swipe steps the menu. In the edit
      * mode the controls always show.
      */
@@ -113,7 +119,8 @@ class TouchOverlay(context: Context) : View(context) {
     }
 
     /** Whether a control is on the pad now: every control while editing; in a menu only the menu's; none while hidden. */
-    private fun shown(s: Slot): Boolean = editing || (!hiddenByPad && (!menuMode || s.control in menuControls))
+    private fun shown(s: Slot): Boolean =
+        editing || (!hiddenByPad && (!menuMode || (!menuByFinger && s.control in menuControls)))
 
     /**
      * Whether a touch lands on the control. The test is the icon's own ellipse, plus a few dp of slack: the box corners
@@ -246,6 +253,7 @@ class TouchOverlay(context: Context) : View(context) {
     private var tapPointer = -1
     private var tapX = 0f
     private var tapY = 0f
+    private var tapStart = 0L
     private var swipeX = 0f
     private var swipeY = 0f
     private fun tapSlop(): Float = 24f * resources.displayMetrics.density
@@ -256,6 +264,7 @@ class TouchOverlay(context: Context) : View(context) {
         tapPointer = pointerId
         tapX = x
         tapY = y
+        tapStart = System.currentTimeMillis()
         swipeX = x
         swipeY = y
     }
@@ -298,6 +307,9 @@ class TouchOverlay(context: Context) : View(context) {
 
     private fun endTap(pointerId: Int) {
         if (pointerId != tapPointer) return
+        // In a menu, with the finger setting: a quick touch that did not move is X (the menus' confirm).
+        val quick = System.currentTimeMillis() - tapStart < 250L
+        if (quick && !swiping && menuMode && menuByFinger) pulse(Pad.CROSS)
         tapPointer = -1
         swiping = false
     }

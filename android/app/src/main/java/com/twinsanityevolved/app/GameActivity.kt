@@ -44,6 +44,7 @@ class GameActivity : SDLActivity() {
     private val mapRows = HashMap<String, Button>()
     private lateinit var notice: TextView
     private lateinit var screenButton: Button
+    private lateinit var menuInputButton: Button
     private lateinit var sizeBar: SeekBar
     private lateinit var alphaBar: SeekBar
     private var engineStarted = false
@@ -63,6 +64,7 @@ class GameActivity : SDLActivity() {
 
         touchPad = TouchOverlay(this).apply {
             slots = settings.loadSlots()
+            menuByFinger = settings.menuByFinger
             onPad = { bits, lx, ly -> NativeBridge.setPad(bits, lx, ly) }
             onEdited = { settings.saveSlots(slots) }
             onLook = { dx, dy -> NativeBridge.look(dx, dy) }
@@ -162,6 +164,7 @@ class GameActivity : SDLActivity() {
 
     private fun buildMenu(): LinearLayout {
         screenButton = menuItem(getString(R.string.menu_screen, settings.screen.label)) { cycleScreen() }
+        menuInputButton = menuItem(menuInputLabel()) { toggleMenuInput() }
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(0xE6101010.toInt())
@@ -178,6 +181,7 @@ class GameActivity : SDLActivity() {
                 showControllerPanel(true)
             })
             addView(screenButton)
+            addView(menuInputButton)
             addView(menuItem(getString(R.string.menu_mods)) {
                 hideMenu()
                 mods.show()
@@ -234,6 +238,17 @@ class GameActivity : SDLActivity() {
         settings.screen = settings.screen.next()
         screenButton.text = getString(R.string.menu_screen, settings.screen.label)
         Toast.makeText(this, R.string.screen_applies_next, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun menuInputLabel(): String = getString(
+        if (settings.menuByFinger) R.string.menu_input_finger else R.string.menu_input_buttons
+    )
+
+    /** Switches how the touch menus take input. The menu is closed, so the change shows at once in the game. */
+    private fun toggleMenuInput() {
+        settings.menuByFinger = !settings.menuByFinger
+        touchPad.menuByFinger = settings.menuByFinger
+        menuInputButton.text = menuInputLabel()
     }
 
     // ----- editing the touch controls ----------------------------------------------------------------------------

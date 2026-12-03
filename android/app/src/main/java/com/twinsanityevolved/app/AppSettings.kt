@@ -70,6 +70,16 @@ class AppSettings(context: Context) {
         prefs.edit().remove(LAYOUT_KEY).apply()
     }
 
+    /**
+     * How the touch menus take input. false: on-screen buttons (X, Triangle, the stick as d-pad). true: the finger
+     * alone (a swipe on empty screen steps the menu, a tap on empty screen is X), with no buttons shown.
+     */
+    var menuByFinger: Boolean
+        get() = prefs.getBoolean("menu_by_finger", false)
+        set(value) {
+            prefs.edit().putBoolean("menu_by_finger", value).apply()
+        }
+
     /** With a controller in use the touch pad hides (and comes back when a finger touches the screen). */
     var hideTouchWithPad: Boolean
         get() = prefs.getBoolean("hide_touch_with_pad", true)
